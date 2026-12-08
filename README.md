@@ -1,18 +1,27 @@
 # Android & iOS Event Monitor
 
-## Gizli repo ve herkese açık site
+## GitHub Pages ile yayın
 
-Kaynak kod `tarkankaya/mobile-monitor` private reposunda tutulur. Netlify,
-`netlify.toml` ayarını okuyarak `npm run build:site` çalıştırır ve yalnızca
-`dist/` klasöründeki dört arayüz dosyasını yayınlar. Node servisi, Android
-yardımcısı, kayıtlı scriptler ve cihaz verileri site çıktısına girmez.
-Tarayıcıya gönderilen HTML/CSS/JavaScript ziyaretçiler tarafından görülebilir.
+`tarkankaya/mobile-monitor` reposu public olduğunda site GitHub Pages üzerinden
+ücretsiz yayınlanabilir. Kaynak kod da herkese görünür olur. Diğer repoların
+ve mevcut sitenin ayarlarının değiştirilmesi gerekmez.
 
-Netlify'da **Add new project → Import a Git repository → GitHub** yolunu
-izleyip yalnızca bu repoya erişim verin. Build command `npm run build:site`,
-publish directory `dist` olmalı; bu değerler repodaki dosyadan otomatik okunur.
-İlk başarılı yayından sonra **Project visibility → Make public** ile siteyi
-herkese açın. Repo gizli kalır; diğer repoların/site ayarlarının değişmesi gerekmez.
+Yayın ayarı: bu reponun **Settings → Pages** bölümünde **Source: Deploy from
+a branch**, **Branch: main**, **Folder: /docs** seçilip **Save** yapılır.
+Varsayılan proje adresi `https://tarkankaya.github.io/mobile-monitor/` olur;
+kullanıcı sitesinin özel alan adı ayarı varsa GitHub proje adresini buna
+yönlendirebilir. Kesin bağlantı Pages ayarındaki **Visit site** alanında görünür.
+
+`npm run build:pages` yalnızca arayüz dosyalarını `docs/` klasörüne hazırlar.
+HTML içindeki dosya yolları `/mobile-monitor/` gibi bir alt dizinde de çalışır.
+Arayüz değişikliklerinden sonra bu komut çalıştırılır ve güncel `docs/`
+dosyaları aynı commit içinde yüklenir. Pages, `main` dalındaki `docs/`
+değişikliklerini otomatik yayınlar. `.nojekyll` dosyası doğrudan statik yayın içindir.
+
+Node servisi, Android yardımcısı, kayıtlı scriptler ve cihaz verileri site
+çıktısına girmez. Kullanıcının scriptleri, çalışma anahtarları ve cihaz kayıtları
+git dışında kalır. Netlify kullanılacaksa mevcut `netlify.toml` ve
+`npm run build:site` komutu alternatif olarak `dist/` çıktısını hazırlar.
 
 İnternet sitesinde kullanım:
 

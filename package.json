@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "build:site": "node scripts/build-site.js",
+    "build:pages": "node scripts/build-site.js --pages",
     "test": "node monitor-runtime.test.js && node web-bridge.test.js && node monitor-transport.test.js && node parser.test.js && node firebase-protobuf.test.js && node firebase-viewer.test.js && node android-scripts.test.js && node android-screen-watch.test.js && node android-overlay-recovery.test.js && node script-library.test.js && node script-library-ui.test.js && node script-builder.test.js && node script-auto-refresh.test.js && node timeline.test.js && node timeline-loading.test.js && node browser-flow.test.js && node browser-backend.test.js",
     "test:proxy-capture": "python proxy_capture.test.py",
     "test:firebase-proxy": "node firebase-proxy.integration.test.js",

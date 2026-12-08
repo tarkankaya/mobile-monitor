@@ -60,7 +60,14 @@ async function main() {
   const files = buildSite();
   assert.deepEqual(fs.readdirSync('dist').sort(), files.sort());
   assert(!fs.existsSync('dist/server.js')); assert(!fs.existsSync('dist/saved-scripts'));
-  assert(fs.readFileSync('dist/index.html', 'utf8').includes('/monitor-transport.js'));
+  const page = new JSDOM(fs.readFileSync('dist/index.html', 'utf8'), { url:'https://tarkankaya.github.io/mobile-monitor/' });
+  for (const element of page.window.document.querySelectorAll('script[src],link[href]')) {
+    assert.equal(new URL(element.src || element.href).pathname.startsWith('/mobile-monitor/'), true, 'All hosted assets must stay under the project path');
+  }
+  page.window.close();
+  const pagesFiles = buildSite('docs', { pages:true });
+  assert.deepEqual(fs.readdirSync('docs').sort(), pagesFiles.sort());
+  assert(fs.existsSync('docs/.nojekyll'));
   console.log('Monitor transport tests OK (private pairing transfer, API routing, UTF-8 event stream, cancellation, unpaired isolation and frontend-only build)');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
