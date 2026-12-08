@@ -1,0 +1,11 @@
+android-helper/build/
+android-helper/debug.keystore
+android-helper/*.idsig
+__pycache__/
+node_modules/
+test-artifacts/
+saved-scripts/
+.monitor-state/
+dist/
+platform-tools/
+*.log

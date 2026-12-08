@@ -337,7 +337,9 @@ Firebase olayları için uygulamanın debug edilebilir bir geliştirme yapısı 
 
 ## Android
 
-Android tarafı proje içindeki `platform-tools/adb.exe` dosyasını kullanır. Windows'ta ayrıca sistem geneline ADB veya Android SDK kurulması gerekmez. `adb.exe` için gerekli iki DLL de aynı klasörde bulunur.
+Android tarafı yerel kopyada varsa `platform-tools/adb.exe` dosyasını kullanır.
+GitHub'dan yeni indirilen kopyada Android SDK Platform Tools ayrıca kurulmalı;
+`adb` PATH'e eklenmeli veya `ADB_PATH` ortam değişkeni ayarlanmalıdır.
 
 Windows'ta `Open Android Monitor.vbs` kullanılabilir veya her platformda şu komut çalıştırılabilir:
 

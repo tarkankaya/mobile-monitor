@@ -1,0 +1,1929 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Android &amp; iOS Event Monitor</title>
+  <link rel="stylesheet" href="/script-builder.css">
+  <script src="/monitor-transport.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182230;
+      --muted: #667085;
+      --line: #d0d7e2;
+      --panel: #ffffff;
+      --soft: #f6f8fb;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --warn: #b54708;
+      --bad: #b42318;
+      --blue: #2563eb;
+      --shadow: 0 18px 48px rgba(16, 24, 40, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background: #edf1f5;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1440px, 100%);
+      height: 100vh;
+      margin: 0 auto;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    .start {
+      display: grid;
+      height: calc(100vh - 36px);
+      grid-template-columns: minmax(320px, 520px) minmax(360px, 1fr);
+      gap: 18px;
+      align-items: stretch;
+      overflow: auto;
+    }
+
+    .intro,
+    .panel,
+    .event-list,
+    .detail {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .intro {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 12ch;
+      font-size: 46px;
+      line-height: 1.02;
+    }
+
+    h2 {
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    .copy {
+      margin-top: 14px;
+      max-width: 55ch;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .setup {
+      display: grid;
+      align-content: start;
+      gap: 14px;
+    }
+
+    .panel {
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 800;
+    }
+
+    .panel-body {
+      display: grid;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) auto auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    select,
+    input {
+      min-width: 0;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #ffffff;
+      color: var(--ink);
+      text-transform: none;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .button.danger {
+      border-color: #f3b3aa;
+      color: var(--bad);
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.58;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .status.bad {
+      color: var(--bad);
+      font-weight: 800;
+    }
+
+    .monitor {
+      display: none;
+      grid-template-columns: minmax(460px, 9fr) minmax(520px, 11fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 8px;
+      height: calc(100vh - 36px);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-row: 1;
+      grid-template-columns: minmax(180px, 1fr) auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .device-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 900;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent-dark);
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14);
+    }
+
+    .workspace {
+      display: contents;
+    }
+
+    .event-list {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .detail {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .detail-head-actions {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .detail-search {
+      width: min(320px, 27vw);
+      min-height: 30px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .detail-search-button {
+      min-width: 30px;
+      min-height: 30px;
+      padding: 3px 7px;
+    }
+
+    mark.detail-match {
+      border-radius: 3px;
+      padding: 0 1px;
+      background: #fde68a;
+      color: inherit;
+    }
+
+    mark.detail-match.active {
+      outline: 2px solid var(--warn);
+      background: #fbbf24;
+    }
+
+    .event-list,
+    .detail {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) minmax(120px, .8fr) auto auto;
+      gap: 8px;
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+
+    .table-wrap {
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      overflow-anchor: none;
+    }
+
+    .timeline-status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .timeline-loader { width: 14px; height: 14px; flex: 0 0 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; visibility: hidden; }
+    .timeline-loader.is-loading { visibility: visible; animation: timeline-spin 1s linear infinite; }
+    @keyframes timeline-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .timeline-loader.is-loading { animation: none; border-style: dotted; } }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    tbody tr:hover td,
+    tbody tr.selected td {
+      background: #edf8f6;
+    }
+
+    tbody tr.export-selected td {
+      background: #f0fdf9;
+    }
+
+    .check-cell {
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .row-check {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .group-row td {
+      position: sticky;
+      top: 39px;
+      z-index: 1;
+      border-bottom: 1px solid #b8c3d2;
+      background: #e8eef5;
+      cursor: default;
+    }
+
+    tbody tr.group-row:hover td {
+      background: #e8eef5;
+    }
+
+    .group-title {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 900;
+    }
+
+    .group-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .group-meta {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .type {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      gap: 8px;
+      font-weight: 900;
+      text-transform: capitalize;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 9px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .dot.click {
+      background: var(--blue);
+    }
+
+    .dot.scroll {
+      background: var(--warn);
+    }
+
+    .dot.load,
+    .dot.navigation,
+    .dot.page {
+      background: var(--accent);
+    }
+
+    .dot.ecommerce {
+      background: #7c3aed;
+    }
+
+    .dot.analytics {
+      background: #db2777;
+    }
+
+    .dot.adjust {
+      background: #f59e0b;
+    }
+
+    .dot.error {
+      background: var(--bad);
+    }
+
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .event-title {
+      display: block;
+    }
+
+    .event-group-row td { padding: 0; background: #f6f9fb; }
+    .event-group-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 12px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+    .event-group-toggle:hover { background: #edf8f6; }
+    .event-group-toggle:focus-visible, .detail-entry:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .event-group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .event-group-name small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .event-group-count { flex: 0 0 auto; color: var(--accent-dark); font-size: 12px; }
+    .page-separator td { border-top: 2px solid #90b9b4; padding: 11px 12px; background: #eef5f4; }
+    .page-separator-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--accent-dark); }
+    .page-separator-label strong { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .page-separator-label time { flex: 0 0 auto; font-size: 11px; color: var(--muted); }
+    .occurrence-note { font-size: 11px; overflow-wrap: anywhere; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .detail-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
+    .detail-navigation .button { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+    .occurrence-position { flex: 1; min-width: 100px; font-weight: 700; font-size: 13px; }
+    .detail-section-label { margin: 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 700; }
+    .detail-entries { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: 0 0 auto; }
+    .detail-entry { display: grid; grid-template-columns: minmax(100px, .8fr) minmax(0, 1.2fr) 20px; align-items: start; gap: 12px; width: 100%; border: 0; border-bottom: 1px solid #e6ebf0; padding: 11px 12px; text-align: left; background: white; color: var(--ink); cursor: copy; }
+    .detail-entry:last-child { border-bottom: 0; }
+    .detail-entry:hover { background: #f0fdfa; }
+    .detail-entry-key { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .detail-entry-value { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+    .detail-copy-icon { color: var(--muted); font-size: 14px; }
+    .copy-feedback { min-height: 18px; color: var(--accent-dark); font-size: 12px; flex: 0 0 auto; }
+
+    .detail-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .fields {
+      display: grid;
+      flex: 0 0 auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .field {
+      min-width: 0;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--soft);
+    }
+
+    .field-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .field-value {
+      margin-top: 5px;
+      overflow-wrap: anywhere;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    pre {
+      min-height: 0;
+      max-height: none;
+      margin: 0;
+      flex: 0 0 auto;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #111827;
+      color: #e5e7eb;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .raw-log {
+      flex: 0 0 auto;
+      max-height: 110px;
+      min-height: 64px;
+    }
+
+    .source-details { flex: 0 0 auto; }
+    .source-details summary { padding: 8px 0; color: var(--muted); cursor: pointer; font-size: 12px; }
+    .binary-payload { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+    .binary-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .binary-payload pre { max-height: 320px; }
+
+    .empty {
+      display: grid;
+      min-height: 260px;
+      place-items: center;
+      padding: 28px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      background: var(--soft);
+      color: var(--muted);
+      text-align: center;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1050px) {
+      .start {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        max-width: none;
+        font-size: 34px;
+      }
+
+      .workspace {
+        overflow: auto;
+      }
+    }
+
+    @media (max-width: 1050px) {
+      .monitor {
+        grid-template-columns: 1fr;
+      }
+
+      .workspace {
+        display: grid;
+        grid-column: 1;
+        grid-row: 2;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        min-height: 0;
+        overflow: auto;
+      }
+
+      .event-list,
+      .detail {
+        grid-column: 1;
+        grid-row: auto;
+        min-height: 360px;
+      }
+
+      .detail-search {
+        width: min(260px, 45vw);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        padding: 10px;
+      }
+
+      .controls,
+      .topbar,
+      .filters {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar-actions {
+        justify-content: stretch;
+      }
+
+      .topbar-actions .button {
+        flex: 1 1 140px;
+      }
+
+      .fields {
+        grid-template-columns: 1fr;
+      }
+
+      .event-list {
+        min-height: 640px;
+      }
+
+      .table-wrap {
+        min-height: 240px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="start" id="startView">
+      <div class="intro">
+        <div>
+          <h1>Android &amp; iOS Event Monitor</h1>
+          <p class="copy">Open the app on your Android or iOS device, select the device, and watch navigation, page URLs, Firebase/GA4, Adjust, and ecommerce events in one live timeline.</p>
+        </div>
+      </div>
+
+      <div class="setup">
+        <section class="panel">
+          <div class="panel-head">
+            <span>Start</span>
+            <span class="status" id="setupStatus">Looking for devices</span>
+          </div>
+          <div class="panel-body">
+            <div class="controls">
+              <label>
+                Device
+                <select id="deviceSelect">
+                  <option value="">Loading devices...</option>
+                </select>
+              </label>
+              <button class="button" id="refreshButton" type="button">Refresh</button>
+              <button class="button primary" id="connectButton" type="button" disabled>Connect</button>
+            </div>
+            <p class="status" id="platformHint">Open the app on your device, choose the device source and click Connect.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <span>What The Monitor Reads</span>
+          </div>
+          <div class="panel-body">
+            <p class="status">Android also provides system-wide taps, scrolls, and activity loads. iOS securely exposes application logs but not raw physical touch coordinates; Firebase/GA4, Adjust, URLs, and app-emitted navigation events are still shown.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="monitor" id="monitorView">
+      <div class="topbar">
+        <div>
+          <div class="device-name" id="connectedDevice">No device selected</div>
+          <div class="status" id="streamStatus">Waiting</div>
+        </div>
+        <div class="live-pill"><span class="pulse"></span><span id="liveText">Live</span></div>
+        <div class="topbar-actions">
+          <button class="button" id="scriptButton" type="button" disabled>Script oluştur</button>
+          <button class="button danger" id="disconnectButton" type="button">Disconnect</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <section class="event-list">
+          <div class="panel-head">
+            <span>Live Timeline</span>
+            <div class="timeline-status"><span class="timeline-loader" id="timelineLoader" role="status" aria-label="Updating event list" aria-hidden="true"></span><span class="status" id="shownCount">0 shown</span></div>
+          </div>
+          <div class="filters">
+            <label>
+              Search
+              <input id="searchInput" type="search" placeholder="screen, URL, product, coordinate">
+            </label>
+            <label>
+              Type
+              <select id="typeFilter">
+                <option value="useful">İçerikli olaylar</option>
+                <option value="">Tüm kayıtlar</option>
+                <option value="click">Clicks</option>
+                <option value="scroll">Scrolls</option>
+                <option value="load">Loads</option>
+                <option value="navigation">Navigation</option>
+                <option value="page">Pages</option>
+                <option value="loads">All loads/pages</option>
+                <option value="analytics">Firebase / GA4</option>
+                <option value="adjust">Adjust</option>
+                <option value="ecommerce">Ecommerce</option>
+                <option value="network">Network</option>
+                <option value="error">Errors</option>
+              </select>
+            </label>
+            <button class="button primary" id="exportButton" type="button" disabled>Dışa aktar</button>
+            <button class="button" id="clearButton" type="button">Temizle</button>
+          </div>
+          <div class="table-wrap" id="timelineContent" aria-busy="false">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 9%;">Seç</th>
+                  <th style="width: 20%;">Tür</th>
+                  <th style="width: 43%;">Olay</th>
+                  <th style="width: 10%;">Süre</th>
+                  <th style="width: 18%;">Saat</th>
+                </tr>
+              </thead>
+              <tbody id="eventRows"></tbody>
+            </table>
+            <div class="empty" id="emptyState">Interact with the app to see the events supported by the selected platform.</div>
+          </div>
+        </section>
+
+        <section class="detail">
+          <div class="panel-head">
+            <span>Event Detail</span>
+            <div class="detail-head-actions">
+              <input class="detail-search" id="detailSearch" type="search" placeholder="Find in detail (Ctrl+F)">
+              <button class="button detail-search-button" id="detailPrevious" type="button" title="Previous match">↑</button>
+              <button class="button detail-search-button" id="detailNext" type="button" title="Next match">↓</button>
+              <span class="status" id="detailStatus">No selection</span>
+            </div>
+          </div>
+          <div class="detail-body" id="detailBody">
+            <div class="empty">Select a timeline row to inspect the raw event.</div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      devices: [],
+      selectedDevice: "",
+      selectedPlatform: "",
+      selectedPackage: "",
+      source: null,
+      events: [],
+      filtered: [],
+      selectedId: "",
+      currentGroupId: "",
+      currentGroupTitle: "",
+      exportIds: new Set(),
+      expandedEventKeys: new Set(),
+      renderTimer: null,
+      loadingTimer: null,
+      detailRenderKey: "",
+      detailMatchIndex: 0,
+      lastRenderedDetailId: ""
+    };
+
+    const nodes = {
+      app: document.querySelector(".app"),
+      startView: document.querySelector("#startView"),
+      monitorView: document.querySelector("#monitorView"),
+      setupStatus: document.querySelector("#setupStatus"),
+      deviceSelect: document.querySelector("#deviceSelect"),
+      platformHint: document.querySelector("#platformHint"),
+      refreshButton: document.querySelector("#refreshButton"),
+      connectButton: document.querySelector("#connectButton"),
+      disconnectButton: document.querySelector("#disconnectButton"),
+      connectedDevice: document.querySelector("#connectedDevice"),
+      streamStatus: document.querySelector("#streamStatus"),
+      liveText: document.querySelector("#liveText"),
+      shownCount: document.querySelector("#shownCount"),
+      timelineLoader: document.querySelector("#timelineLoader"),
+      timelineContent: document.querySelector("#timelineContent"),
+      searchInput: document.querySelector("#searchInput"),
+      typeFilter: document.querySelector("#typeFilter"),
+      exportButton: document.querySelector("#exportButton"),
+      clearButton: document.querySelector("#clearButton"),
+      eventRows: document.querySelector("#eventRows"),
+      emptyState: document.querySelector("#emptyState"),
+      detailStatus: document.querySelector("#detailStatus"),
+      detailSearch: document.querySelector("#detailSearch"),
+      detailPrevious: document.querySelector("#detailPrevious"),
+      detailNext: document.querySelector("#detailNext"),
+      detailBody: document.querySelector("#detailBody")
+    };
+
+    nodes.refreshButton.addEventListener("click", loadDevices);
+    nodes.connectButton.addEventListener("click", connect);
+    nodes.disconnectButton.addEventListener("click", disconnect);
+    nodes.eventRows.addEventListener('click', event => {
+      if (event.target.closest('[data-pick-id]')) return;
+      const button = event.target.closest('[data-event-group]');
+      if (button) {
+        const key = button.dataset.eventGroup;
+        if (state.expandedEventKeys.has(key)) state.expandedEventKeys.delete(key);
+        else {
+          state.expandedEventKeys.add(key);
+          const group = groupEvents(state.filtered).find(item => item.id === key);
+          if (!group.events.some(item => item.id === state.selectedId)) state.selectedId = group.events[0].id;
+        }
+      } else {
+        const row = event.target.closest('tr[data-id]');
+        if (!row) return;
+        state.selectedId = row.dataset.id;
+      }
+      state.detailMatchIndex = 0;
+      render();
+    });
+    nodes.eventRows.addEventListener('change', event => {
+      const input = event.target.closest('[data-pick-id]');
+      if (!input) return;
+      if (input.checked) state.exportIds.add(input.dataset.pickId);
+      else state.exportIds.delete(input.dataset.pickId);
+      render();
+    });
+    nodes.exportButton.addEventListener("click", exportSelected);
+    nodes.clearButton.addEventListener("click", () => {
+      state.events = [];
+      state.selectedId = "";
+      state.currentGroupId = "";
+      state.currentGroupTitle = "";
+      state.exportIds.clear();
+      state.expandedEventKeys.clear();
+      render();
+    });
+    nodes.deviceSelect.addEventListener("change", () => {
+      state.selectedDevice = nodes.deviceSelect.value;
+      state.selectedPackage = "";
+      const device = state.devices.find((item) => item.serial === state.selectedDevice);
+      state.selectedPlatform = device?.platform || "";
+      updatePlatformHint(device);
+      nodes.connectButton.disabled = !device || Boolean(window.monitorCompatibilityPending || window.monitorCompatibilityBlocked);
+    });
+    nodes.searchInput.addEventListener("input", render);
+    nodes.typeFilter.addEventListener("change", render);
+    nodes.detailSearch.addEventListener("input", () => {
+      state.detailMatchIndex = 0;
+      renderDetail(true);
+    });
+    nodes.detailSearch.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      moveDetailMatch(event.shiftKey ? -1 : 1);
+    });
+    nodes.detailPrevious.addEventListener("click", () => moveDetailMatch(-1));
+    nodes.detailNext.addEventListener("click", () => moveDetailMatch(1));
+    document.addEventListener("mouseover", (event) => {
+      const truncated = event.target.closest?.(".truncate, .group-name");
+      if (!truncated) return;
+      if (truncated.scrollWidth > truncated.clientWidth) {
+        truncated.title = truncated.textContent.trim();
+      } else {
+        truncated.removeAttribute("title");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
+      if (nodes.monitorView.style.display !== "grid") return;
+      event.preventDefault();
+      nodes.detailSearch.focus();
+      nodes.detailSearch.select();
+    });
+
+    loadDevices();
+
+    async function loadDevices() {
+      setSetupStatus("Looking for devices");
+      state.selectedDevice = "";
+      state.selectedPlatform = "";
+      state.selectedPackage = "";
+      nodes.connectButton.disabled = true;
+      nodes.deviceSelect.innerHTML = '<option value="">Loading devices...</option>';
+
+      try {
+        const response = await (window.monitorTransport?.fetch || fetch)("/api/devices");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to list devices");
+
+        state.devices = data.devices.filter((device) => device.state === "device");
+        if (!state.devices.length) {
+          nodes.deviceSelect.innerHTML = '<option value="">No connected device found</option>';
+          setSetupStatus(data.warnings?.[0] || "No device is ready", true);
+          return;
+        }
+
+        nodes.deviceSelect.innerHTML = state.devices.map((device) => {
+          const platformLabel = device.platform === "ios" ? "iOS" : device.platform === "proxy" ? "Proxy" : "Android";
+          return `<option value="${escapeHtml(device.serial)}">${platformLabel} · ${escapeHtml(device.label)} (${escapeHtml(device.serial)})</option>`;
+        }).join("");
+
+        state.selectedDevice = state.devices[0].serial;
+        state.selectedPlatform = state.devices[0].platform;
+        nodes.deviceSelect.value = state.selectedDevice;
+        setSetupStatus(`${state.devices.length} ready`);
+        updatePlatformHint(state.devices[0]);
+        nodes.connectButton.disabled = Boolean(window.monitorCompatibilityPending || window.monitorCompatibilityBlocked);
+      } catch (error) {
+        state.devices = [];
+        nodes.deviceSelect.innerHTML = '<option value="">Device connection error</option>';
+        setSetupStatus(error.message, true);
+      }
+    }
+
+    function connect() {
+      if (window.monitorCompatibilityPending || window.monitorCompatibilityBlocked) return;
+      // Read the control at click time as well as on change. This keeps
+      // keyboard selection and browser autofill in sync with application state.
+      state.selectedDevice = nodes.deviceSelect.value;
+      const device = state.devices.find((item) => item.serial === state.selectedDevice);
+      state.selectedPlatform = device?.platform || "";
+      state.selectedPackage = "";
+      if (!device) return;
+
+      disconnect(false);
+      state.events = [];
+      state.selectedId = "";
+      state.currentGroupId = "";
+      state.currentGroupTitle = "";
+      state.exportIds.clear();
+      state.expandedEventKeys.clear();
+      nodes.searchInput.value = "";
+      nodes.typeFilter.value = "";
+      nodes.startView.style.display = "none";
+      nodes.monitorView.style.display = "grid";
+      nodes.connectedDevice.textContent = labelForDevice(state.selectedDevice);
+      nodes.streamStatus.textContent = state.selectedPlatform === "ios"
+        ? "Connecting to iPhone logs"
+        : state.selectedPlatform === "proxy"
+          ? "Starting iPhone Wi-Fi proxy"
+          : "Connecting to ADB streams";
+      nodes.liveText.textContent = "Live";
+
+      state.source = new (window.monitorTransport?.EventSource || EventSource)(`/api/stream?platform=${encodeURIComponent(state.selectedPlatform)}&serial=${encodeURIComponent(state.selectedDevice)}&package=${encodeURIComponent(state.selectedPackage)}`);
+      state.source.onopen = () => {
+        nodes.streamStatus.textContent = state.selectedPlatform === "proxy"
+          ? "Proxy ready; waiting for iPhone network traffic"
+          : `Connected; waiting for ${state.selectedPlatform === "ios" ? "iPhone" : "Android"} activity`;
+        nodes.liveText.textContent = "Live";
+      };
+      state.source.onmessage = (message) => {
+        try {
+          const event = JSON.parse(message.data);
+          if (event.type === "connected") {
+            state.selectedPackage = event.packageName || "";
+            if (state.selectedPackage) {
+              nodes.connectedDevice.textContent = `${state.selectedPackage} on ${labelForDevice(state.selectedDevice)}`;
+            }
+            nodes.streamStatus.textContent = state.selectedPlatform === "android" && !state.selectedPackage
+              ? "Connected; app could not be detected. Open the app and reconnect to enable its script."
+              : "Connected; use the app on your device to capture events";
+            window.scriptBuilder?.updateAvailability();
+            return;
+          }
+          addEvent(event);
+          nodes.streamStatus.textContent = `${eventTypeLabel(event.type)}: ${event.title} captured`;
+          nodes.liveText.textContent = "Live";
+        } catch (error) {
+          nodes.streamStatus.textContent = `Invalid stream message: ${error.message}`;
+        }
+      };
+      state.source.onerror = () => {
+        nodes.streamStatus.textContent = "Stream stopped or the device log could not be read";
+        nodes.liveText.textContent = "Stopped";
+      };
+
+      render();
+    }
+
+    function disconnect(showStart = true) {
+      clearTimeout(state.renderTimer);
+      state.renderTimer = null;
+      setTimelineLoading(false, true);
+      window.scriptBuilder?.disconnect();
+      if (state.source) {
+        state.source.close();
+        state.source = null;
+      }
+
+      if (showStart) {
+        nodes.monitorView.style.display = "none";
+        nodes.startView.style.display = "grid";
+        setSetupStatus("Disconnected");
+      }
+    }
+
+    function addEvent(event) {
+      if (!event || typeof event !== "object" || !event.id || !event.type) return;
+      // Connection messages belong in the connection status, not the timeline.
+      if (event.type === "connected") return;
+      if (state.events.some((item) => item.id === event.id)) return;
+      if (event.firebaseEvent?.sourceId) {
+        // Share the upload in memory so its bytes survive while a child is retained.
+        Object.defineProperty(event, 'sourceUpload', { value: state.events.find(item => item.id === event.firebaseEvent.sourceId) });
+      }
+      classifyDisplayEvent(event);
+      event.receivedAt = Date.now();
+      applyGroup(event);
+      assignEventBurst(event);
+      state.events.unshift(event);
+      state.events = state.events.slice(0, 500);
+      const retainedIds = new Set(state.events.map((item) => item.id));
+      state.exportIds.forEach((id) => { if (!retainedIds.has(id)) state.exportIds.delete(id); });
+      if (!state.selectedId) state.selectedId = event.id;
+      scheduleRender();
+    }
+
+    function hasParameterData(value) {
+      const metadata = new Set(["origin", "_o", "firebase_event_origin", "event_name", "eventName"]);
+      if (Array.isArray(value)) return value.some(hasParameterData);
+      if (value && typeof value === "object") {
+        return Object.entries(value).some(([key, child]) => !metadata.has(key) && hasParameterData(child));
+      }
+      return value !== null && value !== undefined && (typeof value !== "string" || value.trim() !== "");
+    }
+
+    function hasEventData(event) {
+      if (isDiagnosticPage(event)) return false;
+      if (event.title === "Conversion marked") return false;
+      if (["analytics", "ecommerce", "adjust"].includes(event.type)) return hasParameterData(event.params);
+      if (["click", "scroll"].includes(event.type)) {
+        // Raw device gestures have coordinates but no application event payload.
+        return hasParameterData(event.params);
+      }
+      return Boolean(event.detail?.trim() || hasParameterData(event.params) || event.raw?.trim());
+    }
+
+    function isDiagnosticPage(event) {
+      return event.type === 'page' && isDiagnosticUrl(event.detail);
+    }
+
+    function isDiagnosticUrl(value) {
+      try {
+        const address = String(value || '').match(/https?:\/\/[^\s"'<>]+/i)?.[0];
+        if (!address) return false;
+        const url = new URL(address);
+        return url.hostname.toLowerCase() === 'console.firebase.google.com'
+          && /^\/project\/[^/]+\/performance\//i.test(url.pathname);
+      } catch (_error) { return false; }
+    }
+
+    function timelinePageLabel(value) {
+      try { const url = new URL(value); return `${url.hostname}${url.pathname}`; }
+      catch (_error) { return value; }
+    }
+
+    function scheduleRender() {
+      setTimelineLoading(true);
+      if (state.renderTimer) return;
+      // Bound the wait even for a continuous stream, and commit bursts together.
+      state.renderTimer = setTimeout(() => {
+        state.renderTimer = null;
+        render();
+      }, 600);
+    }
+
+    function setTimelineLoading(loading, immediate = false) {
+      clearTimeout(state.loadingTimer);
+      state.loadingTimer = null;
+      const update = () => {
+        if (nodes.timelineLoader.classList.contains('is-loading') !== loading) {
+          nodes.timelineLoader.classList.toggle('is-loading', loading);
+          nodes.timelineLoader.setAttribute('aria-hidden', String(!loading));
+          nodes.timelineContent.setAttribute('aria-busy', String(loading));
+        }
+      };
+      if (loading || immediate) update();
+      else state.loadingTimer = setTimeout(() => { state.loadingTimer = null; update(); }, 200);
+    }
+
+    function applyGroup(event, previous = state.events[0]) {
+      const page = pageContext(event);
+      const sourceChanged = previous && (previous.platform !== event.platform || previous.serial !== event.serial);
+      if (sourceChanged) { state.currentGroupId = event.id; state.currentGroupTitle = "Başlangıç"; }
+      if (page && (page.key !== previous?.pageKey || sourceChanged)) {
+        state.currentGroupId = event.id;
+        state.currentGroupTitle = page.label;
+      }
+
+      if (!state.currentGroupId) {
+        state.currentGroupId = "startup";
+        state.currentGroupTitle = "Başlangıç";
+      }
+
+      event.groupId = state.currentGroupId;
+      event.groupTitle = state.currentGroupTitle;
+      event.pageKey = page?.key || (sourceChanged ? "" : previous?.pageKey) || "";
+    }
+
+    function pageContext(event) {
+      if (isDiagnosticPage(event)) return null;
+      const name = normalizeDisplayEventName(displayEventTitle(event));
+      const semanticPage = /^(screen_view|page_view|screen_load|page_load|view_screen|screen_open|_vs)$/.test(name);
+      const nativePage = event.platform !== 'proxy' && isGroupStart(event);
+      if (!semanticPage && !nativePage) return null;
+      const params = normalizeDisplayValue(event.params || {});
+      function find(keys, value = params) {
+        if (!value || typeof value !== 'object') return '';
+        for (const key of keys) {
+          if (typeof value[key] === 'string' && value[key].trim()) return value[key].trim();
+        }
+        for (const [key, child] of Object.entries(value)) {
+          if (key === 'responseBody') continue;
+          const match = find(keys, child);
+          if (match) return match;
+        }
+        return '';
+      }
+      const label = (!semanticPage && nativePage ? event.detail : '')
+        || find(['screen_name', 'screenName', 'firebase_screen', '_sn', 'ga_screen(_sn)', 'page_location', 'page_path', 'page_title'])
+        || find(['screen_class', 'screenClass', 'firebase_screen_class', '_sc', 'ga_screen_class(_sc)'])
+        || (nativePage ? event.detail : '');
+      if (!label || isDiagnosticUrl(label)) return null;
+      const key = /^https?:\/\//i.test(label) ? label : label.split('/').pop().split('.').pop().replace(/(?:Activity|Fragment|Screen)$/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const displayLabel = nativePage && !/^https?:\/\//i.test(label) ? label.split('/').pop().replace(/^\./, '') : label;
+      return {key, label: displayLabel};
+    }
+
+    function assignEventBurst(event, candidates = state.events) {
+      const sourceTime = Date.parse(event.time);
+      const name = eventNameKey(event);
+      const match = candidates.find((candidate) => {
+        if (candidate.groupId !== event.groupId || eventNameKey(candidate) !== name) return false;
+        const startedAt = candidate.burstStartedAt ?? candidate.receivedAt;
+        const startedTime = candidate.burstStartedTime ?? Date.parse(candidate.time);
+        return event.receivedAt - startedAt >= 0 && event.receivedAt - startedAt <= 5000
+          && (!Number.isFinite(sourceTime) || !Number.isFinite(startedTime) || Math.abs(sourceTime - startedTime) <= 5000);
+      });
+      event.burstId = match ? eventGroupKey(match) : event.id;
+      event.burstStartedAt = match ? match.burstStartedAt ?? match.receivedAt : event.receivedAt;
+      event.burstStartedTime = match ? match.burstStartedTime ?? Date.parse(match.time) : sourceTime;
+    }
+
+    function isGroupStart(event) {
+      return ["load", "navigation", "page"].includes(event.type);
+    }
+
+    function render() {
+      clearTimeout(state.renderTimer);
+      state.renderTimer = null;
+      repairPageContext();
+      const query = nodes.searchInput.value.trim().toLowerCase();
+      const type = nodes.typeFilter.value;
+
+      state.filtered = state.events.filter((event) => {
+        const text = `${event.type} ${displayEventTitle(event)} ${event.detail} ${event.duration || ""} ${event.raw || ""}`.toLowerCase();
+        const typeMatches = !type
+          || (type === "useful" && hasEventData(event))
+          || event.type === type
+          || (type === "loads" && ["load", "navigation", "page"].includes(event.type));
+        return typeMatches && (!query || text.includes(query));
+      });
+
+      if (!state.filtered.some((event) => event.id === state.selectedId)) {
+        state.selectedId = state.filtered[0]?.id || "";
+        state.detailMatchIndex = 0;
+      }
+
+      renderStats();
+      renderRows();
+      renderDetail();
+      setTimelineLoading(false);
+    }
+
+    function repairPageContext() {
+      // An earlier parser could leave a report URL attached to every later
+      // event. Rebuild the page boundaries without deleting the captured data.
+      if (!isDiagnosticUrl(state.currentGroupTitle) && !state.events.some((event) => isDiagnosticUrl(event.groupTitle))) return;
+      state.currentGroupId = '';
+      state.currentGroupTitle = '';
+      let previous;
+      const processed = [];
+      for (const event of [...state.events].reverse()) {
+        applyGroup(event, previous || null);
+        assignEventBurst(event, processed);
+        processed.unshift(event);
+        previous = event;
+      }
+      const keys = new Set(state.events.map(eventGroupKey));
+      state.expandedEventKeys.forEach((key) => { if (!keys.has(key)) state.expandedEventKeys.delete(key); });
+    }
+
+    function renderStats() {
+      const exportCount = selectedExportEvents().length;
+      const hiddenCount = nodes.typeFilter.value === "useful" ? state.events.filter((event) => !hasEventData(event)).length : 0;
+      nodes.shownCount.textContent = `${state.filtered.length} kayıt${exportCount ? ` · ${exportCount} seçili` : ""}${hiddenCount ? ` · ${hiddenCount} verisiz kayıt gizli` : ""}`;
+      nodes.exportButton.disabled = exportCount === 0;
+    }
+
+    function renderRows() {
+      const tableWrap = nodes.eventRows.closest(".table-wrap");
+      const previousScrollTop = tableWrap?.scrollTop || 0;
+      const previousScrollHeight = tableWrap?.scrollHeight || 0;
+      const keepFollowingNewest = previousScrollTop < 24;
+      const viewportTop = tableWrap?.getBoundingClientRect().top || 0;
+      const headerHeight = tableWrap?.querySelector('thead')?.getBoundingClientRect().height || 0;
+      const anchor = !keepFollowingNewest && [...nodes.eventRows.children].find(row => row.getBoundingClientRect().bottom > viewportTop + headerHeight);
+      const anchorOffset = anchor ? anchor.getBoundingClientRect().top - viewportTop : 0;
+
+      let previousPageId = null;
+      const markup = groupEvents(state.filtered).map((group) => {
+        const pageEvent = group.events[0];
+        const pageChanged = previousPageId !== (pageEvent.groupId || 'startup');
+        previousPageId = pageEvent.groupId || 'startup';
+        const pageStart = state.events.find((item) => item.id === pageEvent.groupId) || pageEvent;
+        const divider = pageChanged ? `<tr class="page-separator" data-row-key="page:${escapeHtml(pageEvent.groupId || 'startup')}"><td colspan="5"><div class="page-separator-label"><strong title="${escapeHtml(pageEvent.groupTitle || 'Başlangıç')}">Sayfa · ${escapeHtml(timelinePageLabel(pageEvent.groupTitle || 'Başlangıç'))}</strong><time>${escapeHtml(formatTime(pageStart.time))}</time></div></td></tr>` : '';
+        const repeated = group.events.length > 1;
+        const expanded = !repeated || state.expandedEventKeys.has(group.id);
+        const rows = expanded ? group.events.map((event, index) => {
+          const selected = event.id === state.selectedId ? " selected" : "";
+          const exportSelected = state.exportIds.has(event.id) ? " export-selected" : "";
+          const checked = state.exportIds.has(event.id) ? " checked" : "";
+          return `<tr class="${selected}${exportSelected}" data-id="${escapeHtml(event.id)}" data-row-key="event:${escapeHtml(event.id)}">
+            <td class="check-cell"><input class="row-check" type="checkbox" data-pick-id="${escapeHtml(event.id)}"${checked} aria-label="Pick event for export"></td>
+            <td><span class="type"><span class="dot ${escapeHtml(event.type)}"></span><span class="truncate">${escapeHtml(eventTypeLabel(event.type))}</span></span></td>
+            <td><strong class="event-title">${repeated ? `${index + 1}. tetiklenme` : escapeHtml(displayEventTitle(event))}</strong><div class="status occurrence-note" title="${escapeHtml(occurrenceNote(event, group.events[index - 1]))}">${escapeHtml(occurrenceNote(event, group.events[index - 1]))}</div></td>
+            <td>${escapeHtml(event.duration || "—")}</td>
+            <td class="truncate">${escapeHtml(formatTime(event.time))}</td>
+          </tr>`;
+        }).join("") : "";
+
+        if (!repeated) return divider + rows;
+        return `${divider}<tr class="event-group-row" data-row-key="group:${escapeHtml(group.id)}">
+          <td colspan="5">
+            <button class="event-group-toggle" type="button" data-event-group="${escapeHtml(group.id)}" aria-expanded="${expanded}">
+              <span aria-hidden="true">${expanded ? "▾" : "▸"}</span>
+              <span class="event-group-name"><strong>${escapeHtml(group.title)}</strong><small>${escapeHtml(eventTypeLabel(group.events[0].type))} · 5 sn içinde</small></span>
+              <span class="event-group-count">×${group.events.length}</span>
+            </button>
+          </td>
+        </tr>${rows}`;
+      }).join("");
+      reconcileTimelineRows(markup);
+
+      if (tableWrap) {
+        const heightDifference = tableWrap.scrollHeight - previousScrollHeight;
+        if (keepFollowingNewest) tableWrap.scrollTop = 0;
+        else if (anchor?.isConnected) tableWrap.scrollTop += anchor.getBoundingClientRect().top - viewportTop - anchorOffset;
+        else tableWrap.scrollTop = Math.max(0, previousScrollTop + Math.max(0, heightDifference));
+      }
+
+      nodes.emptyState.style.display = state.filtered.length ? "none" : "grid";
+      nodes.emptyState.textContent = nodes.searchInput.value.trim()
+        ? "Aramanızla eşleşen olay yok."
+        : state.events.length ? "Bu görünümde olay yok. Verisiz kayıtları incelemek için Tüm kayıtlar seçeneğini kullanın."
+        : "Uygulamada işlem yaptığınızda içerikli olaylar burada görünecek.";
+    }
+
+    function reconcileTimelineRows(markup) {
+      const staging = document.createElement('tbody');
+      staging.innerHTML = markup;
+      const existing = new Map([...nodes.eventRows.children].map(row => [row.dataset.rowKey, row]));
+      const retained = new Set();
+      let cursor = nodes.eventRows.firstElementChild;
+      for (const next of [...staging.children]) {
+        const row = existing.get(next.dataset.rowKey) || next;
+        if (row !== next) patchTimelineNode(row, next);
+        retained.add(row);
+        if (row !== cursor) nodes.eventRows.insertBefore(row, cursor);
+        cursor = row.nextElementSibling;
+      }
+      [...nodes.eventRows.children].forEach(row => { if (!retained.has(row)) row.remove(); });
+    }
+
+    function patchTimelineNode(current, next) {
+      if (current.isEqualNode(next)) return;
+      if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
+        current.replaceWith(next);
+        return;
+      }
+      if (current.nodeType === Node.TEXT_NODE) { current.textContent = next.textContent; return; }
+      for (const attribute of [...current.attributes]) {
+        if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
+      }
+      for (const attribute of [...next.attributes]) {
+        if (current.getAttribute(attribute.name) !== attribute.value) current.setAttribute(attribute.name, attribute.value);
+      }
+      if (current.matches('input[type="checkbox"]')) current.checked = next.hasAttribute('checked');
+      const children = [...current.childNodes];
+      const nextChildren = [...next.childNodes];
+      nextChildren.forEach((child, index) => {
+        if (children[index]) patchTimelineNode(children[index], child);
+        else current.appendChild(child);
+      });
+      children.slice(nextChildren.length).forEach(child => child.remove());
+    }
+
+    function displayEventTitle(event) {
+      if (event.displayTitle) return event.displayTitle;
+      const originalTitle = event.title || event.type;
+      if (!/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/i.test(originalTitle)) {
+        return originalTitle;
+      }
+
+      const requestBody = normalizeDisplayValue(event.params?.requestBody, "requestBody");
+      const names = collectDisplayEventNames(requestBody)
+        .map(normalizeDisplayEventName)
+        .filter(Boolean);
+      if (!names.length) return originalTitle;
+
+      const counts = names.reduce((result, name) => {
+        result[name] = (result[name] || 0) + 1;
+        return result;
+      }, {});
+      event.displayTitle = Object.entries(counts)
+        .map(([name, count]) => count > 1 ? `${name} ×${count}` : name)
+        .join(" + ");
+      return event.displayTitle;
+    }
+
+    function classifyDisplayEvent(event) {
+      if (event.firebaseDecoded) return;
+      if (event.type !== "network") return;
+      const title = displayEventTitle(event).toLowerCase();
+      const ecommerceNames = [
+        "add_payment_info", "add_shipping_info", "add_to_cart", "add_to_wishlist",
+        "begin_checkout", "purchase", "refund", "remove_from_cart", "select_item",
+        "select_promotion", "view_cart", "view_item", "view_item_list", "view_promotion"
+      ];
+      if (ecommerceNames.some((name) => title.includes(name))) {
+        event.type = "ecommerce";
+        return;
+      }
+      if (/(scroll|swipe)/.test(title)) {
+        event.type = "scroll";
+        return;
+      }
+      if (/(click|tap|press)/.test(title)) {
+        event.type = "click";
+        return;
+      }
+      if (/(screen_view|page_view|screen_load|page_load|view_screen|screen_open)/.test(title)) {
+        event.type = "load";
+        return;
+      }
+
+      const proxyText = JSON.stringify(event.params || {}).toLowerCase();
+      const firebaseDomains = [
+        "app-measurement.com",
+        "app-analytics-services.com",
+        "app-analytics-services-att.com",
+        "firebaselogging-pa.googleapis.com"
+      ];
+      if (firebaseDomains.some((domain) => proxyText.includes(domain))) {
+        event.type = "analytics";
+        event.displayTitle = event.displayTitle || "Firebase upload";
+        return;
+      }
+      if (
+        /adjust\.(com|net)/.test(event.params?.url || "")
+        || (proxyText.includes("event_token") && proxyText.includes("app_token"))
+      ) {
+        event.type = "adjust";
+      }
+    }
+
+    function collectDisplayEventNames(value, parentKey = "") {
+      if (Array.isArray(value)) {
+        return value.flatMap((item) => collectDisplayEventNames(item, parentKey));
+      }
+      if (!value || typeof value !== "object") return [];
+
+      const names = [];
+      for (const [key, childValue] of Object.entries(value)) {
+        if (
+          (
+            ["event_type", "eventType", "event_name", "eventName"].includes(key)
+            || (key === "type" && parentKey === "event")
+          )
+          && typeof childValue === "string"
+        ) {
+          names.push(childValue);
+        }
+        names.push(...collectDisplayEventNames(childValue, key));
+      }
+      return names;
+    }
+
+    function normalizeDisplayEventName(value) {
+      const normalized = String(value)
+        .trim()
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+        .replace(/[\s-]+/g, "_")
+        .toLowerCase();
+      const ecommerceNames = [
+        "add_payment_info", "add_shipping_info", "add_to_cart", "add_to_wishlist",
+        "begin_checkout", "purchase", "refund", "remove_from_cart", "select_item",
+        "select_promotion", "view_cart", "view_item", "view_item_list", "view_promotion"
+      ];
+      return ecommerceNames.find((name) =>
+        name.replace(/_/g, "") === normalized.replace(/_/g, "")
+      ) || normalized;
+    }
+
+    function groupEvents(events) {
+      const groups = [];
+      const byId = new Map();
+
+      events.forEach((event) => {
+        const id = eventGroupKey(event);
+        if (!byId.has(id)) {
+          const group = {
+            id,
+            title: displayEventTitle(event),
+            events: []
+          };
+          byId.set(id, group);
+          groups.push(group);
+        }
+
+        byId.get(id).events.push(event);
+      });
+
+      groups.forEach((group) => group.events.reverse());
+      return groups;
+    }
+
+    function eventGroupKey(event) {
+      return event.burstId || event.id;
+    }
+
+    function eventNameKey(event) {
+      return JSON.stringify([event.platform || "", event.serial || "", event.type, normalizeDisplayEventName(displayEventTitle(event))]);
+    }
+
+    function occurrenceNote(event, previous) {
+      if (!previous) return event.detail || "İlk kayıt";
+      const current = flattenObject(normalizeDisplayValue(event.params || {}));
+      const prior = flattenObject(normalizeDisplayValue(previous.params || {}));
+      const changes = [...new Set([...Object.keys(prior), ...Object.keys(current)])]
+        .filter((key) => JSON.stringify(current[key]) !== JSON.stringify(prior[key]));
+      if (changes.length) return `Değişen alanlar: ${changes.slice(0, 3).join(", ")}${changes.length > 3 ? ` (+${changes.length - 3})` : ""}`;
+      return event.detail !== previous.detail ? event.detail || "Ayrıntı değişti" : "Aynı içerikle yeniden tetiklendi";
+    }
+
+    function selectedExportEvents() {
+      const byId = new Map(state.events.map((event) => [event.id, event]));
+      return [...state.exportIds]
+        .map((id) => byId.get(id))
+        .filter(Boolean)
+        .reverse();
+    }
+
+    function exportSelected() {
+      const events = selectedExportEvents();
+      if (!events.length) return;
+
+      const columns = events.map((event, index) => uniqueColumnName(exportColumnName(event), events, index));
+      const rows = exportRows(events);
+      const csv = [
+        ["", ...columns],
+        ...rows.map((key) => [key, ...events.map((event) => exportValue(event, key))])
+      ].map(toCsvRow).join("\r\n");
+
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${state.selectedPlatform || "mobile"}-ecommerce-events-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    }
+
+    function exportRows(events) {
+      const preferred = ["event_name", "group", "time", "detail"];
+      const dynamic = [];
+
+      events.forEach((event) => {
+        Object.keys(flattenForExport(event)).forEach((key) => {
+          if (!preferred.includes(key) && !dynamic.includes(key)) dynamic.push(key);
+        });
+      });
+
+      return [...preferred, ...dynamic];
+    }
+
+    function exportValue(event, key) {
+      const data = flattenForExport(event);
+      const value = data[key];
+      if (value == null) return "";
+      if (Array.isArray(value) || typeof value === "object") return JSON.stringify(value);
+      return value;
+    }
+
+    function flattenForExport(event) {
+      return flattenObject({
+        event_name: exportEventName(event),
+        group: event.groupTitle || "",
+        time: formatTime(event.time),
+        detail: event.detail || "",
+        log_records: event.repeatCount || 1,
+        ...(event.params || {})
+      });
+    }
+
+    function flattenObject(value, prefix = "", output = {}) {
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => flattenObject(item, `${prefix}[${index}]`, output));
+        if (!value.length && prefix) output[prefix] = "";
+        return output;
+      }
+
+      if (value && typeof value === "object") {
+        Object.entries(value).forEach(([key, nestedValue]) => {
+          flattenObject(nestedValue, prefix ? `${prefix}.${key}` : key, output);
+        });
+        return output;
+      }
+
+      if (prefix) output[prefix] = value;
+      return output;
+    }
+
+    function exportColumnName(event) {
+      const eventName = humanizeEventName(exportEventName(event));
+      const group = cleanGroupName(event.groupTitle);
+      return group ? `${eventName} - ${group}` : eventName;
+    }
+
+    function uniqueColumnName(name, events, index) {
+      const prior = events.slice(0, index).filter((event) => exportColumnName(event) === name).length;
+      return prior ? `${name} ${prior + 1}` : name;
+    }
+
+    function exportEventName(event) {
+      if (event.title === "Conversion marked" && event.detail) return event.detail;
+      return event.title || event.type;
+    }
+
+    function humanizeEventName(name) {
+      return String(name)
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    }
+
+    function cleanGroupName(groupTitle) {
+      return String(groupTitle || "")
+        .replace(/^(Current page|Page|Requested):\s*/i, "")
+        .split("/")
+        .pop()
+        .replace(/Activity$/i, "")
+        .replace(/[-_]/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function toCsvRow(values) {
+      return values.map((value) => {
+        const text = String(value ?? "");
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      }).join(",");
+    }
+
+    function renderDetail(scrollMatch = false) {
+      const event = state.events.find((item) => item.id === state.selectedId);
+      if (!event) {
+        if (!state.detailRenderKey && nodes.detailBody.querySelector('.empty')) return;
+        state.detailRenderKey = "";
+        state.lastRenderedDetailId = "";
+        nodes.detailStatus.textContent = "No selection";
+        nodes.detailBody.innerHTML = '<div class="empty">Select a timeline row to inspect the raw event.</div>';
+        return;
+      }
+
+      const preserveScroll = state.lastRenderedDetailId === event.id;
+      const rawExpanded = preserveScroll && nodes.detailBody.querySelector('.source-details')?.open;
+      const previousBodyScroll = {
+        top: nodes.detailBody.scrollTop,
+        left: nodes.detailBody.scrollLeft
+      };
+      const previousPreScrolls = [...nodes.detailBody.querySelectorAll("pre")].map((element) => ({
+        top: element.scrollTop,
+        left: element.scrollLeft
+      }));
+      const detailQuery = nodes.detailSearch.value.trim();
+      const group = groupEvents(state.filtered).find((item) => item.id === eventGroupKey(event));
+      const occurrences = group?.events || [event];
+      const index = occurrences.findIndex((item) => item.id === event.id);
+      const detailKey = JSON.stringify([event.id, event.groupTitle, detailQuery, state.detailMatchIndex, occurrences.map(item => item.id)]);
+      if (!scrollMatch && state.detailRenderKey === detailKey) return;
+      state.detailRenderKey = detailKey;
+      const entries = detailEntries(event);
+      const info = [
+        ["Olay", displayEventTitle(event)],
+        ["Tetiklenme", `${index + 1} / ${occurrences.length}`],
+        ["Zaman", formatTime(event.time)],
+        ["Sayfa", event.groupTitle],
+        ["Detay", event.detail],
+        ["Süre", event.duration],
+        ["Cihaz", event.serial || state.selectedDevice],
+        ["Tür", eventTypeLabel(event.type)],
+        ["Firebase özgün adı", event.firebaseEvent?.raw_name],
+        ["Kaynak HTTP kaydı", event.firebaseEvent?.sourceId]
+      ].filter(([, value]) => value !== undefined && value !== null && value !== "");
+      const copyEntries = [...entries, ...info];
+      const entryMarkup = (items, offset = 0) => items.map(([key, value], entryIndex) => `<button class="detail-entry" type="button" data-copy-entry="${offset + entryIndex}" aria-label="${escapeHtml(key)} değerini kopyala"><span class="detail-entry-key">${highlightDetailText(key, detailQuery)}</span><span class="detail-entry-value">${highlightDetailText(value, detailQuery)}</span><span class="detail-copy-icon" aria-hidden="true">⧉</span></button>`).join("");
+
+      nodes.detailBody.innerHTML = `
+        <div class="detail-navigation"><span class="occurrence-position">${index + 1}. tetiklenme / ${occurrences.length}</span><button class="button" type="button" data-occurrence="previous"${index <= 0 ? " disabled" : ""}>↑ Önceki</button><button class="button" type="button" data-occurrence="next"${index >= occurrences.length - 1 ? " disabled" : ""}>↓ Sonraki</button><button class="button" type="button" data-copy-all>Tümünü kopyala</button></div>
+        <p class="status">${escapeHtml(occurrenceNote(event, occurrences[index - 1]))}</p>
+        <div class="copy-feedback" role="status" aria-live="polite">Bir satıra basarak değerini kopyalayabilirsin.</div>
+        <h3 class="detail-section-label">Parametreler</h3>
+        ${entries.length ? `<div class="detail-entries">${entryMarkup(entries)}</div>` : '<p class="status">Bu kayıt uygulama parametresi içermiyor.</p>'}
+        <h3 class="detail-section-label">Kayıt bilgisi</h3>
+        <div class="detail-entries">${entryMarkup(info, entries.length)}</div>
+        ${binaryDetailsMarkup(event)}
+        ${event.raw ? `<details class="source-details"${detailQuery || rawExpanded ? " open" : ""}><summary>Ham log</summary><pre class="raw-log">${highlightDetailText(event.raw, detailQuery)}</pre></details>` : ""}
+      `;
+      const upload = event.sourceUpload || state.events.find(item => item.id === event.firebaseEvent?.sourceId) || event;
+      nodes.detailBody.querySelectorAll('[data-copy-base64]').forEach(button => button.addEventListener('click', () => {
+        copyDetailText(upload.params[button.dataset.copyBase64].base64, 'Ham Base64 kopyalandı.');
+      }));
+      nodes.detailBody.querySelectorAll('[data-download-binary]').forEach(button => button.addEventListener('click', () => {
+        const body = upload.params[button.dataset.downloadBinary];
+        const bytes = Uint8Array.from(atob(body.base64), char => char.charCodeAt(0));
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+        link.download = `payload-${button.dataset.downloadBinary}${body.truncated ? '-partial' : ''}.bin`;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }));
+      nodes.detailBody.querySelectorAll('[data-protobuf-tree]').forEach(details => details.addEventListener('toggle', () => {
+        if (details.open && !details.querySelector('pre').textContent) {
+          details.querySelector('pre').textContent = JSON.stringify(upload.firebaseDecoded, null, 2);
+        }
+      }));
+      nodes.detailBody.querySelectorAll('[data-copy-entry]').forEach((button) => {
+        button.addEventListener('click', () => {
+          // Text selection remains available for copying just part of a value.
+          const selection = window.getSelection();
+          if (selection?.toString() && selection.containsNode(button, true)) return;
+          const [key, value, rawValue] = copyEntries[Number(button.dataset.copyEntry)];
+          copyDetailText(String(rawValue ?? value), `${key} kopyalandı.`);
+        });
+      });
+      nodes.detailBody.querySelector('[data-copy-all]').addEventListener('click', () => {
+        copyDetailText(copyEntries.map(([key, value]) => `${key}: ${value}`).join('\n'), 'Tüm detaylar kopyalandı.');
+      });
+      nodes.detailBody.querySelectorAll('[data-occurrence]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const next = occurrences[index + (button.dataset.occurrence === 'next' ? 1 : -1)];
+          if (!next) return;
+          state.selectedId = next.id;
+          state.expandedEventKeys.add(eventGroupKey(event));
+          state.detailMatchIndex = 0;
+          render();
+          [...nodes.eventRows.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === next.id)?.scrollIntoView({block:'nearest'});
+        });
+      });
+      state.lastRenderedDetailId = event.id;
+      if (preserveScroll && !scrollMatch) {
+        nodes.detailBody.scrollTop = previousBodyScroll.top;
+        nodes.detailBody.scrollLeft = previousBodyScroll.left;
+        [...nodes.detailBody.querySelectorAll("pre")].forEach((element, index) => {
+          const previous = previousPreScrolls[index];
+          if (!previous) return;
+          element.scrollTop = previous.top;
+          element.scrollLeft = previous.left;
+        });
+      }
+      activateDetailMatch(scrollMatch, event.type);
+    }
+
+    function detailEntries(event) {
+      const entries = [];
+      function walk(value, path) {
+        if (value?.encoding === 'base64' && typeof value.base64 === 'string') {
+          const { base64, ...metadata } = value;
+          walk(metadata, path);
+        }
+        else if (Array.isArray(value) && value.length) value.forEach((child, index) => walk(child, `${path}[${index}]`));
+        else if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length) {
+          Object.entries(value).forEach(([key, child]) => walk(child, path ? `${path}.${key}` : key));
+        } else if (path && value !== undefined) {
+          // JSON notation distinguishes null, empty text, and literal strings
+          // such as "null". Single-value copy retains the original string.
+          const literal = JSON.stringify(value);
+          entries.push([path, literal, typeof value === 'string' ? value : literal]);
+        }
+      }
+      walk(normalizeDisplayValue(event.params || {}), '');
+      if (event.firebaseEvent) {
+        walk(event.firebaseEvent.app, 'firebase.app');
+        walk(event.firebaseEvent.user_properties, 'firebase.user_properties');
+      }
+      return entries;
+    }
+
+    function binaryDetailsMarkup(event) {
+      const upload = event.sourceUpload || state.events.find(item => item.id === event.firebaseEvent?.sourceId) || event;
+      return ['requestBody', 'responseBody'].map(key => {
+        const body = upload.params?.[key];
+        if (body?.encoding !== 'base64' || typeof body.base64 !== 'string') return '';
+        const decoded = key === 'requestBody' ? upload.firebaseDecoded : null;
+        const status = decoded ? decoded.status === 'decoded' ? `${decoded.eventCount} Firebase olayı çözümlendi.`
+          : decoded.status === 'partial' ? `${decoded.eventCount} olay çözümlendi; bazı alanlar tanınamadı. Ham veriyi kontrol edebilirsin.`
+            : decoded.error || 'Firebase gövdesi tanınamadı; ham baytlar korundu.' : 'İkili HTTP gövdesi ham baytlarıyla korundu.';
+        return `<section class="binary-payload"><h3 class="detail-section-label">${key === 'requestBody' ? 'İstek' : 'Yanıt'} · Ham veri</h3>
+          <p class="status">${escapeHtml(status)} ${escapeHtml(body.byteLength)} bayt${body.truncated ? ' · KAYIT KESİLMİŞ: indirilen dosya yalnızca yakalanan bölümü içerir.' : ''}</p>
+          <div class="binary-actions"><button class="button" type="button" data-copy-base64="${key}">Base64 kopyala</button><button class="button" type="button" data-download-binary="${key}">Ham .bin indir</button></div>
+          ${decoded ? '<details data-protobuf-tree><summary>Çözümlenen JSON ve ham protobuf alanları</summary><pre></pre></details>' : ''}</section>`;
+      }).join('');
+    }
+
+    async function copyDetailText(text, successMessage) {
+      const feedback = nodes.detailBody.querySelector('.copy-feedback');
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+        else {
+          const active = document.activeElement;
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.style.cssText = 'position:fixed;left:-9999px;top:0';
+          document.body.appendChild(area);
+          try {
+            area.select();
+            if (!document.execCommand('copy')) throw new Error('copy failed');
+          } finally { area.remove(); active?.focus({preventScroll:true}); }
+        }
+        if (feedback?.isConnected) feedback.textContent = successMessage;
+      } catch (_error) {
+        if (feedback?.isConnected) feedback.textContent = 'Kopyalanamadı. Değeri seçip Ctrl+C ile kopyalayabilirsin.';
+      }
+    }
+
+    function highlightDetailText(value, query) {
+      const text = String(value ?? "");
+      if (!query) return escapeHtml(text);
+      const source = text.toLocaleLowerCase();
+      const needle = query.toLocaleLowerCase();
+      let cursor = 0;
+      let result = "";
+      let matchIndex;
+
+      while ((matchIndex = source.indexOf(needle, cursor)) !== -1) {
+        result += escapeHtml(text.slice(cursor, matchIndex));
+        result += `<mark class="detail-match">${escapeHtml(text.slice(matchIndex, matchIndex + query.length))}</mark>`;
+        cursor = matchIndex + query.length;
+      }
+      return result + escapeHtml(text.slice(cursor));
+    }
+
+    function moveDetailMatch(direction) {
+      const matches = nodes.detailBody.querySelectorAll("mark.detail-match");
+      if (!matches.length) {
+        nodes.detailStatus.textContent = nodes.detailSearch.value.trim() ? "0 matches" : "No search";
+        return;
+      }
+      state.detailMatchIndex = (state.detailMatchIndex + direction + matches.length) % matches.length;
+      activateDetailMatch(true);
+    }
+
+    function activateDetailMatch(scrollMatch = false, fallbackLabel = "") {
+      const matches = [...nodes.detailBody.querySelectorAll("mark.detail-match")];
+      if (!nodes.detailSearch.value.trim()) {
+        nodes.detailStatus.textContent = fallbackLabel;
+        return;
+      }
+      if (!matches.length) {
+        nodes.detailStatus.textContent = "0 matches";
+        return;
+      }
+
+      state.detailMatchIndex = Math.min(state.detailMatchIndex, matches.length - 1);
+      matches.forEach((match, index) => match.classList.toggle("active", index === state.detailMatchIndex));
+      nodes.detailStatus.textContent = `${state.detailMatchIndex + 1}/${matches.length}`;
+      if (scrollMatch) {
+        matches[state.detailMatchIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    function eventTypeLabel(type) {
+      if (type === "analytics") return "Firebase / GA4";
+      if (type === "ecommerce") return "Ecommerce";
+      if (type === "adjust") return "Adjust";
+      if (type === "network") return "HTTP / HTTPS";
+      return type;
+    }
+
+    function normalizeDisplayValue(value, key = "") {
+      if (Array.isArray(value)) {
+        return value.map((item) => normalizeDisplayValue(item, key));
+      }
+      if (value && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value).map(([childKey, childValue]) => [
+            childKey,
+            normalizeDisplayValue(childValue, childKey)
+          ])
+        );
+      }
+      if (typeof value !== "string") return value;
+      // Decode structured HTTP bodies only. A normal parameter containing
+      // JSON-looking text is still a string and must retain its value/type.
+      if (!["requestBody", "responseBody"].includes(key)) return value;
+
+      const trimmed = value.trim();
+      const firstCharacter = trimmed[0];
+      const lastCharacter = trimmed.at(-1);
+      const looksLikeJson = (
+        (firstCharacter === "{" && lastCharacter === "}")
+        || (firstCharacter === "[" && lastCharacter === "]")
+        || (firstCharacter === '"' && lastCharacter === '"')
+      );
+      if (looksLikeJson) {
+        try {
+          let parsed = JSON.parse(trimmed);
+          for (let depth = 0; depth < 4 && typeof parsed === "string"; depth += 1) {
+            const nested = parsed.trim();
+            const nestedFirst = nested[0];
+            const nestedLast = nested.at(-1);
+            if (!(
+              (nestedFirst === "{" && nestedLast === "}")
+              || (nestedFirst === "[" && nestedLast === "]")
+              || (nestedFirst === '"' && nestedLast === '"')
+            )) break;
+            parsed = JSON.parse(nested);
+          }
+          return normalizeDisplayValue(parsed, key);
+        } catch (_error) {
+          // Keep malformed JSON visible as text.
+        }
+      }
+
+      if (["requestBody", "responseBody"].includes(key) && trimmed.includes("=")) {
+        const form = {};
+        for (const [formKey, formValue] of new URLSearchParams(trimmed)) {
+          const normalized = normalizeDisplayValue(formValue, formKey);
+          if (!(formKey in form)) form[formKey] = normalized;
+          else if (Array.isArray(form[formKey])) form[formKey].push(normalized);
+          else form[formKey] = [form[formKey], normalized];
+        }
+        if (Object.keys(form).length) return form;
+      }
+
+      return value;
+    }
+
+    function labelForDevice(serial) {
+      const device = state.devices.find((item) => item.serial === serial);
+      return device ? `${device.label} (${device.serial})` : serial;
+    }
+
+    function updatePlatformHint(device) {
+      if (!device) {
+        nodes.platformHint.textContent = "Open the app on your device, choose a source and click Connect.";
+        return;
+      }
+      if (device.platform === "ios") {
+        nodes.platformHint.textContent = "iOS: open the app on the iPhone; device logs are monitored. Enable Firebase debug logging in your development build and Adjust verbose logging for SDK events. iOS does not expose raw touch coordinates.";
+        return;
+      }
+      if (device.platform === "proxy") {
+        nodes.platformHint.textContent = "iPhone Wi-Fi Proxy: Connect starts the proxy. On the iPhone set Wi-Fi > Configure Proxy > Manual to this PC address and port 7777, then open http://mitm.it in Safari to install and trust the certificate.";
+        return;
+      }
+      nodes.platformHint.textContent = "Android: open the app on the device before connecting. The foreground app is detected automatically; Firebase verbose logging, device logs, input events and scripts remain available.";
+    }
+
+    function setSetupStatus(message, isError = false) {
+      if (window.monitorCompatibilityBlocked) return;
+      nodes.setupStatus.textContent = message;
+      nodes.setupStatus.classList.toggle("bad", isError);
+    }
+
+    function formatTime(value) {
+      if (!value) return "Unknown";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+  <script src="/script-builder.js" data-monitor-runtime="true"></script>
+</body>
+</html>

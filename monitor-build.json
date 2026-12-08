@@ -1,0 +1,5 @@
+{
+  "service": "mobile-device-event-monitor",
+  "revision": 8,
+  "features": ["namedScripts", "screenWatch", "overlayRecovery", "runtimeDiscovery", "webBridge"]
+}

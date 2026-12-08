@@ -1,0 +1,50 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const { expandProxyEvents } = require('./server');
+const { payload, stamp } = require('./test-fixtures/firebase-payload');
+
+async function main() {
+  const dom = new JSDOM(fs.readFileSync('android-ecommerce-event-viewer.html', 'utf8'), { url: 'http://localhost:5174', runScripts: 'outside-only' });
+  const w = dom.window, d = w.document, copied = [], blobs = [];
+  w.fetch = async () => ({ ok: true, json: async () => ({ devices: [] }) });
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.HTMLAnchorElement.prototype.click = function () {};
+  w.URL.createObjectURL = blob => { blobs.push(blob); return 'blob:test'; };
+  w.URL.revokeObjectURL = () => {};
+  Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async value => copied.push(value) } });
+  w.eval(d.querySelector('script:not([src])').textContent + '\nwindow.viewer = {state, nodes, addEvent, render};');
+  const { state, nodes, addEvent, render } = w.viewer;
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const records = expandProxyEvents({ id: 'upload', type: 'network', time: new Date(stamp).toISOString(),
+    params: { url: 'https://app-analytics-services-att.com/a', requestBody: payload, responseBody: '', status: 204 } });
+  records.forEach(record => addEvent({ ...record, platform: 'proxy', serial: 'wifi-proxy' }));
+  nodes.typeFilter.value = ''; render();
+  assert.equal(state.events.find(e => e.id === 'upload').type, 'network', 'The source HTTP record must stay separate from its events');
+  const cart = state.events.find(e => e.title === 'add_to_cart');
+  assert.equal(cart.groupTitle, 'ProductDetail');
+  state.selectedId = cart.id; render();
+  const field = name => [...d.querySelectorAll('[data-copy-entry]')].find(el => el.querySelector('.detail-entry-key').textContent === name);
+  assert.equal(field('items[0].item_id').querySelector('.detail-entry-value').textContent, '"SKU-42"');
+  assert.equal(field('quantity').querySelector('.detail-entry-value').textContent, '0');
+  assert.equal(field('firebase.app.app_version').querySelector('.detail-entry-value').textContent, '"1702"');
+  assert.equal(d.querySelectorAll('[data-copy-base64]').length, 1);
+  d.querySelector('[data-copy-base64]').click(); await tick();
+  assert.equal(copied.at(-1), payload.base64);
+  d.querySelector('[data-download-binary]').click();
+  const saved = await new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(Buffer.from(reader.result)); reader.readAsArrayBuffer(blobs.at(-1)); });
+  assert(saved.equals(Buffer.from(payload.base64, 'base64')), 'Binary export must retain every wire byte');
+  const tree = d.querySelector('[data-protobuf-tree]');
+  assert.equal(tree.querySelector('pre').textContent, '');
+  tree.open = true; tree.dispatchEvent(new w.Event('toggle'));
+  assert(tree.querySelector('pre').textContent.includes('unknown-but-preserved'));
+  state.events = [cart]; render();
+  d.querySelector('[data-copy-base64]').click(); await tick();
+  assert.equal(copied.at(-1), payload.base64, 'A retained child keeps its source after the upload row is trimmed');
+  state.events = [records[0]]; state.selectedId = 'upload'; render();
+  assert.equal(field('requestBody.base64'), undefined, 'Large Base64 stays behind dedicated copy/download controls');
+  assert(field('requestBody.byteLength'));
+  dom.window.close();
+  console.log('Firebase viewer tests OK (individual events, page boundaries, values, shared source, Base64 and exact binary export)');
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

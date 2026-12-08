@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { JSDOM } = require('jsdom');
+const { createScriptLibrary } = require('./script-library');
+
+async function main() {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'monitor-script-ui-'));
+  const library = createScriptLibrary(directory);
+  const server = http.createServer((req, res) => library.handle(req, res, new URL(req.url, `http://${req.headers.host}`)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const dom = new JSDOM(await fs.readFile('android-ecommerce-event-viewer.html', 'utf8'), { url:base, runScripts:'outside-only' });
+  const w = dom.window, d = w.document, downloads = [];
+  const $ = selector => d.querySelector(selector);
+  const click = selector => $(selector).click();
+  const waitFor = async predicate => {
+    const end = Date.now() + 5000;
+    while (!predicate()) { if (Date.now() > end) throw new Error(`UI timed out: ${$('.script-status')?.textContent}`); await new Promise(resolve => setTimeout(resolve, 5)); }
+  };
+  const setName = value => { $('[data-script-name]').value = value; $('[data-script-name]').dispatchEvent(new w.Event('input', { bubbles:true })); };
+  const setSeconds = value => { $('[data-seconds]').value = value; $('[data-seconds]').dispatchEvent(new w.Event('change', { bubbles:true })); };
+  const save = async () => { click('[data-save]'); await waitFor(() => $('[data-save-state]').textContent === 'Kaydedildi' && !$('[data-save]').disabled); };
+  const importText = async text => {
+    const input = $('[data-import-file]');
+    Object.defineProperty(input, 'files', { configurable:true, value:[new w.File([text], 'script.txt', { type:'text/plain' })] });
+    input.dispatchEvent(new w.Event('change', { bubbles:true }));
+  };
+  const app = 'com.example.shop';
+  const legacyKey = `mobile-monitor-script:v1:${app}`;
+  const legacy = JSON.stringify({ version:1, steps:[{ type:'wait', seconds:3 }], repeat:false, repeatDelay:1 });
+  w.localStorage.setItem(legacyKey, legacy);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  w.HTMLDialogElement.prototype.show = function () { this.open = true; };
+  w.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  w.HTMLAnchorElement.prototype.click = function () {};
+  w.URL.createObjectURL = blob => { downloads.push(blob); return 'blob:test'; };
+  w.URL.revokeObjectURL = () => {};
+  w.state = { source:{}, selectedPlatform:'android', selectedDevice:'emulator', selectedPackage:app };
+  w.nodes = { monitorView:$('#monitorView') };
+  w.fetch = async (url, options) => {
+    if (url.startsWith('/api/scripts')) return fetch(base + url, options);
+    return { ok:true, json:async () => ({ sessionId:'ui-session', width:1080, height:2400, nodes:[], image:'' }) };
+  };
+  try {
+    w.eval(await fs.readFile('script-builder.js', 'utf8'));
+    click('#scriptButton'); await waitFor(() => !$('[data-add-wait]').disabled);
+    assert.equal($('[data-script-name]').value, 'Önceki script');
+    assert.equal($('[data-seconds]').value, '3');
+    assert.equal(w.localStorage.getItem(legacyKey), legacy, 'Migration must preserve the old browser record');
+    setName('Sepete ekle'); setSeconds(5); await save();
+    const firstId = $('[data-saved-scripts]').value;
+    click('[data-new-script]'); assert.equal(d.querySelectorAll('.script-step').length, 0);
+    setName('Ödeme'); click('[data-add-wait]'); await save();
+    const paymentId = $('[data-saved-scripts]').value;
+    assert.notEqual(firstId, paymentId);
+    setName('Ödeme yeni'); await save();
+    assert.equal($('[data-saved-scripts]').value, paymentId);
+    assert.equal((await library.list(app)).scripts.length, 2);
+    click('[data-new-script]'); setName('Taslak'); click('[data-add-wait]');
+    $('[data-saved-scripts]').value = firstId; $('[data-saved-scripts]').dispatchEvent(new w.Event('change'));
+    click('[data-load-script]'); assert.equal($('[data-switch-prompt]').hidden, false);
+    click('[data-switch-cancel]'); assert.equal($('[data-script-name]').value, 'Taslak');
+    click('[data-load-script]'); click('[data-switch-save]');
+    await waitFor(() => $('[data-script-name]').value === 'Sepete ekle' && !$('[data-save]').disabled);
+    assert.equal($('[data-saved-scripts]').value, firstId, 'Save-and-open must keep the originally selected destination');
+    assert.equal((await library.list(app)).scripts.length, 3);
+    click('[data-export-script]'); await waitFor(() => downloads.length === 1);
+    const exportedText = await new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsText(downloads[0]); });
+    const exported = JSON.parse(exportedText);
+    assert.equal(exported.id, firstId); assert.equal(exported.steps[0].seconds, 5);
+    assert(exportedText.includes('\n  "name"'), 'TXT must be formatted for manual edits');
+    await waitFor(() => !$('[data-save]').disabled);
+    exported.name = 'Sepete ekle düzenlendi'; exported.steps[0].seconds = 9; exported.repeat = true; exported.repeatDelay = 2;
+    await importText('\uFEFF' + JSON.stringify(exported, null, 2));
+    await waitFor(() => $('.script-status').textContent.includes('TXT yüklendi'));
+    assert.equal($('[data-save-state]').textContent, 'Kaydedilmedi');
+    assert.equal($('[data-seconds]').value, '9');
+    await save();
+    assert.equal($('[data-saved-scripts]').value, firstId);
+    assert.equal((await library.list(app)).scripts.length, 3);
+    assert.equal((await library.read(firstId)).steps[0].seconds, 9);
+    await importText('not JSON'); await waitFor(() => $('.script-status').textContent.includes('JSON geçersiz'));
+    assert.equal($('[data-script-name]').value, 'Sepete ekle düzenlendi');
+    await importText(JSON.stringify({ ...exported, packageName:'com.other.app' }));
+    await waitFor(() => $('.script-status').textContent.includes('başka bir uygulamaya'));
+    assert.equal($('[data-seconds]').value, '9');
+    await importText(JSON.stringify({ ...exported, steps:[{ type:'wait', seconds:301 }] }));
+    await waitFor(() => $('.script-status').textContent.includes('0–300'));
+    assert.equal($('[data-seconds]').value, '9');
+    await importText(JSON.stringify({ version:2, name:'Paylaşılan', packageName:app, steps:[{ type:'wait', seconds:2 }], repeat:false, repeatDelay:1 }));
+    await waitFor(() => $('.script-status').textContent.includes('TXT yüklendi'));
+    await save();
+    assert.equal((await library.list(app)).scripts.length, 4);
+    click('[data-save-copy]'); await waitFor(() => $('[data-script-name]').value === 'Paylaşılan (kopya)' && !$('[data-save]').disabled);
+    assert.equal((await library.list(app)).scripts.length, 5);
+    click('[data-close]'); await waitFor(() => !$('dialog').open);
+    click('#scriptButton'); await waitFor(() => !$('[data-add-wait]').disabled);
+    assert.equal($('[data-script-name]').value, 'Paylaşılan (kopya)');
+    assert.equal((await library.list(app)).scripts.length, 5, 'Reopening must not migrate the legacy record twice');
+    click('[data-close]'); await waitFor(() => !$('dialog').open);
+    const connectedFetch = w.fetch;
+    w.fetch = async (url, options) => url.startsWith('/api/scripts')
+      ? { ok:false, json:async () => ({ error:'Not found' }) } : connectedFetch(url, options);
+    click('#scriptButton'); await waitFor(() => !$('[data-add-wait]').disabled);
+    assert.equal($('[data-script-name]').value, 'Önceki script');
+    assert.equal($('[data-seconds]').value, '3');
+    assert.equal($('[data-save]').disabled, true);
+    click('[data-export-script]'); await waitFor(() => downloads.length === 2);
+    const recovered = await new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(JSON.parse(reader.result)); reader.readAsText(downloads[1]); });
+    assert.equal(recovered.steps[0].seconds, 3, 'An older monitor origin can export its legacy data without a library API');
+    assert.equal(w.localStorage.getItem(legacyKey), legacy);
+    console.log('Script library UI tests OK (migration, named save/open/rename/copy, unsaved switch, editable TXT round trip and invalid imports)');
+  } finally {
+    if (w.scriptBuilder) w.scriptBuilder.disconnect();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    dom.window.close(); await new Promise(resolve => server.close(resolve));
+    const resolved = path.resolve(directory);
+    assert(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep) && path.basename(resolved).startsWith('monitor-script-ui-'));
+    await fs.rm(resolved, { recursive:true, force:true });
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

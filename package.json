@@ -1,0 +1,20 @@
+{
+  "name": "mobile-device-event-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "build:site": "node scripts/build-site.js",
+    "test": "node monitor-runtime.test.js && node web-bridge.test.js && node monitor-transport.test.js && node parser.test.js && node firebase-protobuf.test.js && node firebase-viewer.test.js && node android-scripts.test.js && node android-screen-watch.test.js && node android-overlay-recovery.test.js && node script-library.test.js && node script-library-ui.test.js && node script-builder.test.js && node script-auto-refresh.test.js && node timeline.test.js && node timeline-loading.test.js && node browser-flow.test.js && node browser-backend.test.js",
+    "test:proxy-capture": "python proxy_capture.test.py",
+    "test:firebase-proxy": "node firebase-proxy.integration.test.js",
+    "test:android-script": "node android-scripts.integration.test.js",
+    "test:proxy": "node proxy.integration.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  }
+}
