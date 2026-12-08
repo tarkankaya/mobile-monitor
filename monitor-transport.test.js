@@ -30,6 +30,7 @@ async function main() {
     assert.equal(w.location.hash, '', 'Pairing secrets must be removed before any public-host request');
     assert.equal(w.localStorage.length, 0, 'Credentials must not be persisted to localStorage');
     assert(w.sessionStorage.getItem('mobile-monitor-web-bridge:v1'));
+    assert.match(w.document.querySelector('[data-bridge-status]').textContent, /Bağlantı kontrol ediliyor/, 'A saved token alone must not be presented as a working connection');
     const response = await w.monitorTransport.fetch('/api/devices'); assert.equal(response.status, 200);
     const request = requests.at(-1);
     assert.equal(request.url, origin + '/api/devices');
@@ -41,7 +42,16 @@ async function main() {
     await assert.rejects(w.monitorTransport.fetch('/api/devices'), /site ayarlarında/);
     assert.equal(requests.length, count, 'Denied permission must show remediation without firing a request');
     w.navigator.permissions = { query:async () => ({ state:'prompt' }) };
-    await assert.rejects(w.monitorTransport.fetch('/api/devices'), /Bilgisayarı bağla/);
+    const beforePrompt = requests.length;
+    assert.equal((await w.monitorTransport.fetch('/api/devices')).status, 200);
+    assert.equal(requests.length, beforePrompt + 1, 'Prompt state must reach native fetch so the browser can request permission');
+    assert.equal(w.document.querySelector('[data-bridge-status]').textContent, 'Bu sekme bilgisayarına bağlı.');
+    let ready = 0;
+    w.addEventListener('monitor-bridge-ready', () => ready++);
+    w.document.querySelector('[data-bridge-connect]').click();
+    await tick();
+    assert.equal(ready, 1, 'An explicit click must retry an existing pairing and refresh the device list');
+    assert.equal(w.document.querySelector('[data-bridge-connect]').disabled, false);
     delete w.navigator.permissions;
     await assert.rejects(w.monitorTransport.fetch('https://other.example/api/devices'));
     const events = [], stream = new w.monitorTransport.EventSource('/api/stream?serial=test');

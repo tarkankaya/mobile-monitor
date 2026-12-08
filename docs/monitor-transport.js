@@ -3,7 +3,7 @@
   const nativeFetch = window.fetch.bind(window);
   const NativeEventSource = window.EventSource;
   const storageKey = 'mobile-monitor-web-bridge:v1';
-  let bridge = null, panel;
+  let bridge = null, panel, lastStatus;
   function readBridge(value) {
     const candidate = typeof value === 'string' ? JSON.parse(value) : value;
     const origin = new URL(candidate.origin);
@@ -28,6 +28,7 @@
     } catch (_) { bridge = null; try { sessionStorage.removeItem(storageKey); } catch {} }
   }
   function status(text, failed = false) {
+    lastStatus = { text, failed };
     if (!panel) return;
     panel.querySelector('[data-bridge-status]').textContent = text;
     panel.querySelector('[data-bridge-status]').classList.toggle('bad', failed);
@@ -40,8 +41,13 @@
     if (local) return nativeFetch(input, init);
     if (!bridge || bridge.expires <= Date.now()) throw new Error('Önce “Bilgisayarı bağla” ile yerel bağlantı servisini bağla.');
     const permission = await loopbackPermission();
-    if (permission === 'prompt') throw new Error('Yerel bağlantı izni için “Bilgisayarı bağla” düğmesine bas.');
-    if (permission === 'denied') throw new Error('Tarayıcının site ayarlarında yerel ağ/loopback erişimine izin ver, ardından bilgisayarı yeniden bağla.');
+    // A prompt is not a denial: the actual request lets the browser ask for
+    // permission. Blocking it here strands an already-paired tab in a loop.
+    if (permission === 'denied') {
+      const message = 'Tarayıcının site ayarlarında yerel ağ/loopback erişimine izin ver, ardından bilgisayarı yeniden bağla.';
+      status(message, true);
+      throw new Error(message);
+    }
     const route = new URL(input, location.origin);
     if (route.origin !== location.origin || !route.pathname.startsWith('/api/')) throw new Error('Geçersiz monitör isteği.');
     const headers = new Headers(init.headers);
@@ -55,6 +61,7 @@
       throw new Error('Bilgisayardaki servise ulaşılamıyor. VBS’yi aç ve tarayıcının yerel ağ iznini kontrol et.');
     }
     if (response.status === 401 || response.status === 403) status('Bağlantı sona erdi. “Bilgisayarı bağla” ile yeniden bağlan.', true);
+    else if (response.ok) status('Bu sekme bilgisayarına bağlı.');
     return response;
   }
 
@@ -147,15 +154,33 @@
     panel = document.createElement('section'); panel.className = 'bridge-panel';
     panel.innerHTML = '<strong>Bilgisayar bağlantısı</strong><p>Telefonunu kullandığın bilgisayarda Open Android Monitor.vbs dosyasını aç, ardından bu siteyi bağla.</p><div class="bridge-actions"><button class="button primary" type="button" data-bridge-connect>Bilgisayarı bağla</button><span class="status" role="status" data-bridge-status></span></div><details><summary>Yerel servis adresini elle gir</summary><label>VBS’nin açtığı adres<input data-bridge-address type="url" placeholder="http://localhost:5182" autocomplete="off"></label></details>';
     document.querySelector('#startView .setup').prepend(panel);
-    status(bridge ? 'Bu sekme bilgisayarına bağlı.' : 'Henüz bağlı değil.');
+    status(lastStatus?.text || (bridge ? 'Eşleştirme kayıtlı. Bağlantı kontrol ediliyor…' : 'Henüz bağlı değil.'), lastStatus?.failed || false);
     const connect = panel.querySelector('[data-bridge-connect]');
     connect.addEventListener('click', async () => {
       connect.disabled = true; status('Bilgisayardaki servis aranıyor…');
       try {
-        const origin = await findService(panel.querySelector('[data-bridge-address]').value.trim());
+        const preferred = panel.querySelector('[data-bridge-address]').value.trim();
+        if (bridge && bridge.expires > Date.now() && (!preferred || preferred.replace(/\/$/, '') === bridge.origin)) {
+          // Retry from the user's click so browsers that require a gesture can
+          // show their prompt without discarding a valid pairing.
+          let response;
+          try { response = await apiFetch('/api/devices'); }
+          catch (error) {
+            if (await loopbackPermission() === 'denied') throw error;
+            // A restarted service may have moved to a new port. Rediscover it
+            // below rather than trapping the tab on a stale saved address.
+          }
+          if (response?.ok) {
+            window.dispatchEvent(new Event('monitor-bridge-ready'));
+            return;
+          }
+          if (response && ![401, 403].includes(response.status)) throw new Error('Cihaz listesi alınamadı. Tekrar dene.');
+        }
+        const origin = await findService(preferred);
         const site = new URL(location.href); site.hash = '';
         location.assign(`${origin}/web-connect?site=${encodeURIComponent(site.href)}`);
-      } catch (error) { status(error.message, true); connect.disabled = false; }
+      } catch (error) { status(error.message, true); }
+      finally { connect.disabled = false; }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderPanel, { once:true });

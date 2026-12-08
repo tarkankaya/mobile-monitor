@@ -662,7 +662,7 @@
       <div class="intro">
         <div>
           <h1>Android &amp; iOS Event Monitor</h1>
-          <p class="copy">Open the app on your Android or iOS device, select the device, and watch navigation, page URLs, Firebase/GA4, Adjust, and ecommerce events in one live timeline.</p>
+          <p class="copy">Telefonunu veya Android emülatörünü seçip Connect’e bas. Cihazda gezinirken desteklenen sayfa, URL, Firebase/GA4, Adjust ve ecommerce olaylarını canlı izle. Ayrıca uygulama seçmen gerekmez.</p>
         </div>
       </div>
 
@@ -683,7 +683,7 @@
               <button class="button" id="refreshButton" type="button">Refresh</button>
               <button class="button primary" id="connectButton" type="button" disabled>Connect</button>
             </div>
-            <p class="status" id="platformHint">Open the app on your device, choose the device source and click Connect.</p>
+            <p class="status" id="platformHint">Telefonunu veya emülatörünü seçip Connect’e bas; ardından cihazda gezin.</p>
           </div>
         </section>
 
@@ -829,6 +829,7 @@
     };
 
     nodes.refreshButton.addEventListener("click", loadDevices);
+    window.addEventListener("monitor-bridge-ready", loadDevices);
     nodes.connectButton.addEventListener("click", connect);
     nodes.disconnectButton.addEventListener("click", disconnect);
     nodes.eventRows.addEventListener('click', event => {
@@ -1899,7 +1900,7 @@
         nodes.platformHint.textContent = "iPhone Wi-Fi Proxy: Connect starts the proxy. On the iPhone set Wi-Fi > Configure Proxy > Manual to this PC address and port 7777, then open http://mitm.it in Safari to install and trust the certificate.";
         return;
       }
-      nodes.platformHint.textContent = "Android: open the app on the device before connecting. The foreground app is detected automatically; Firebase verbose logging, device logs, input events and scripts remain available.";
+      nodes.platformHint.textContent = "Android: telefonunu veya emülatörünü seçip bağlan; cihazda gezinirken desteklenen olaylar canlı listelenir. Bağlantı anında öndeki uygulama, Firebase debug ve scriptler için otomatik algılanır.";
     }
 
     function setSetupStatus(message, isError = false) {
